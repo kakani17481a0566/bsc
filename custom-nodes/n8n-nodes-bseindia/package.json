@@ -1,0 +1,30 @@
+{
+    "name": "n8n-nodes-bseindia",
+    "version": "1.0.0",
+    "description": "Custom n8n node for fetching BSE India Corporate Actions",
+    "keywords": [
+        "n8n-community-node-package"
+    ],
+    "license": "MIT",
+    "author": "Kiran",
+    "main": "index.js",
+    "scripts": {
+        "build": "tsc",
+        "prepublishOnly": "npm run build"
+    },
+    "files": [
+        "dist"
+    ],
+    "n8n": {
+        "nodes": [
+            "dist/nodes/BseIndia/BseIndia.node.js"
+        ]
+    },
+    "devDependencies": {
+        "n8n-workflow": "*",
+        "typescript": "^4.0.0"
+    },
+    "peerDependencies": {
+        "n8n-workflow": "*"
+    }
+}

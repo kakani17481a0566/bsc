@@ -1,0 +1,311 @@
+{
+    "name": "BSE AI Video Generator (Gemini + FFmpeg)",
+    "nodes": [
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "triggerAtHour": 9
+                        }
+                    ]
+                }
+            },
+            "id": "schedule",
+            "name": "Schedule Trigger",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1.1,
+            "position": [
+                460,
+                340
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const now = new Date();\nnow.setDate(now.getDate() - 30);\nconst year = now.getFullYear();\nconst month = String(now.getMonth() + 1).padStart(2, '0');\nconst day = String(now.getDate()).padStart(2, '0');\n\nreturn {\n  fdate: `${year}${month}${day}`,\n  tdate: '20261231'\n};"
+            },
+            "id": "calc-dates",
+            "name": "Calculate Dates",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                680,
+                340
+            ]
+        },
+        {
+            "parameters": {
+                "url": "https://api.bseindia.com/BseIndiaAPI/api/DefaultData/w",
+                "sendQuery": true,
+                "queryParameters": {
+                    "parameters": [
+                        {
+                            "name": "Fdate",
+                            "value": "={{ $json.fdate }}"
+                        },
+                        {
+                            "name": "TDate",
+                            "value": "={{ $json.tdate }}"
+                        },
+                        {
+                            "name": "Purposecode",
+                            "value": "P9"
+                        },
+                        {
+                            "name": "ddlcategorys",
+                            "value": "E"
+                        }
+                    ]
+                },
+                "headerParameters": {
+                    "parameters": [
+                        {
+                            "name": "Referer",
+                            "value": "https://www.bseindia.com/"
+                        },
+                        {
+                            "name": "User-Agent",
+                            "value": "Mozilla/5.0"
+                        }
+                    ]
+                }
+            },
+            "id": "fetch-bse",
+            "name": "Fetch BSE Data",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.1,
+            "position": [
+                900,
+                340
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const items = $input.all();\nconst data = items.map(i => i.json);\nconst summary = data.map(i => `${i.long_name}: ${i.Purpose} (Ex-Date: ${i.Ex_date})`).join('\\n');\nreturn { summary_text: summary || 'No dividends found today.' };"
+            },
+            "id": "format-data",
+            "name": "Format Data",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                1120,
+                340
+            ]
+        },
+        {
+            "parameters": {
+                "url": "https://generativelanguage.googleapis.com/v1/models/gemini-pro:generateContent?key=AIzaSyAOXoS47f5AjO8iSfOek9hwHkECwIyPAZ4",
+                "method": "POST",
+                "sendBody": true,
+                "contentType": "json",
+                "bodyParameters": {
+                    "parameters": [
+                        {
+                            "name": "contents",
+                            "value": "={{ [ { parts: [ { text: \"Write a 30-second exciting news script summarizing these dividend announcements. Do not use headers. Just the speech text: \" + $json.summary_text } ] } ] }}"
+                        }
+                    ]
+                }
+            },
+            "id": "gemini-api",
+            "name": "Gemini AI Script",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.1,
+            "position": [
+                1340,
+                340
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const cleanScript = $json.candidates[0].content.parts[0].text.replace(/\\*|\\#|\\*/g, '');\nreturn { script: cleanScript };"
+            },
+            "id": "clean-script",
+            "name": "Clean Script",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                1560,
+                340
+            ]
+        },
+        {
+            "parameters": {
+                "command": "powershell -Command \"Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.SetOutputToWaveFile('C:\\Users\\kiran\\Downloads\\n8n\\audio.wav'); $s.Speak('{{ $json.script.replace(/'/g, \"''\") }}'); $s.Dispose()\""
+            },
+            "id": "generate-audio",
+            "name": "Generate Audio (TTS)",
+            "type": "n8n-nodes-base.executeCommand",
+            "typeVersion": 1,
+            "position": [
+                1780,
+                340
+            ]
+        },
+        {
+            "parameters": {
+                "command": "ffmpeg -y -loop 1 -i \"C:\\Users\\kiran\\Downloads\\n8n\\background.png\" -i \"C:\\Users\\kiran\\Downloads\\n8n\\audio.wav\" -c:v libx264 -tune stillimage -c:a aac -b:a 192k -pix_fmt yuv420p -shortest \"C:\\Users\\kiran\\Downloads\\n8n\\output.mp4\""
+            },
+            "id": "generate-video",
+            "name": "Generate Video (FFmpeg)",
+            "type": "n8n-nodes-base.executeCommand",
+            "typeVersion": 1,
+            "position": [
+                2000,
+                340
+            ]
+        },
+        {
+            "parameters": {
+                "authentication": "oAuth2",
+                "resource": "video",
+                "operation": "upload",
+                "title": "Daily BSE Dividend Updates",
+                "description": "Generated by AI.",
+                "binaryPropertyName": "data"
+            },
+            "id": "youtube",
+            "name": "Upload to YouTube (Linked)",
+            "type": "n8n-nodes-base.youTube",
+            "typeVersion": 1,
+            "position": [
+                2220,
+                340
+            ]
+        },
+        {
+            "parameters": {
+                "mode": "jsonToBinary",
+                "convertAllData": false,
+                "sourceKey": "script",
+                "destinationKey": "data",
+                "options": {
+                    "fileName": "output.mp4"
+                }
+            },
+            "id": "dummy-binary",
+            "name": "Load Video File",
+            "type": "n8n-nodes-base.moveBinaryData",
+            "typeVersion": 1,
+            "position": [
+                2100,
+                450
+            ]
+        },
+        {
+            "id": "placeholder-read",
+            "name": "Read Video File",
+            "type": "n8n-nodes-base.readBinaryFile",
+            "typeVersion": 1,
+            "parameters": {
+                "fileSelector": "C:/Users/kiran/Downloads/n8n/output.mp4",
+                "dataPropertyName": "data"
+            },
+            "position": [
+                2120,
+                340
+            ]
+        }
+    ],
+    "connections": {
+        "Schedule Trigger": {
+            "main": [
+                [
+                    {
+                        "node": "Calculate Dates",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Calculate Dates": {
+            "main": [
+                [
+                    {
+                        "node": "Fetch BSE Data",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Fetch BSE Data": {
+            "main": [
+                [
+                    {
+                        "node": "Format Data",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Format Data": {
+            "main": [
+                [
+                    {
+                        "node": "Gemini AI Script",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Gemini AI Script": {
+            "main": [
+                [
+                    {
+                        "node": "Clean Script",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Clean Script": {
+            "main": [
+                [
+                    {
+                        "node": "Generate Audio (TTS)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Generate Audio (TTS)": {
+            "main": [
+                [
+                    {
+                        "node": "Generate Video (FFmpeg)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Generate Video (FFmpeg)": {
+            "main": [
+                [
+                    {
+                        "node": "Read Video File",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Read Video File": {
+            "main": [
+                [
+                    {
+                        "node": "Upload to YouTube (Linked)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    }
+}

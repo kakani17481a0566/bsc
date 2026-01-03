@@ -1,0 +1,283 @@
+{
+    "name": "BSE Dividends -> NotebookLM (Drive)",
+    "nodes": [
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "triggerAtHour": 0
+                        }
+                    ]
+                }
+            },
+            "id": "schedule-trigger",
+            "name": "Schedule Trigger",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1.1,
+            "position": [
+                460,
+                340
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const now = new Date();\nnow.setDate(now.getDate() - 30);\nconst year = now.getFullYear();\nconst month = String(now.getMonth() + 1).padStart(2, '0');\nconst day = String(now.getDate()).padStart(2, '0');\n\nconst fdate = `${year}${month}${day}`;\nconst tdate = '20261231';\n\nreturn {\n  fdate,\n  tdate,\n  readableDate: now.toDateString()\n};"
+            },
+            "id": "date-calculator",
+            "name": "Calculate Dates",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                680,
+                340
+            ]
+        },
+        {
+            "parameters": {
+                "url": "https://api.bseindia.com/BseIndiaAPI/api/DefaultData/w",
+                "sendQuery": true,
+                "queryParameters": {
+                    "parameters": [
+                        {
+                            "name": "Fdate",
+                            "value": "={{ $json.fdate }}"
+                        },
+                        {
+                            "name": "TDate",
+                            "value": "={{ $json.tdate }}"
+                        },
+                        {
+                            "name": "Purposecode",
+                            "value": "P9"
+                        },
+                        {
+                            "name": "ddlcategorys",
+                            "value": "E"
+                        },
+                        {
+                            "name": "segment",
+                            "value": "0"
+                        },
+                        {
+                            "name": "strSearch",
+                            "value": "S"
+                        }
+                    ]
+                },
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        {
+                            "name": "Referer",
+                            "value": "https://www.bseindia.com/"
+                        },
+                        {
+                            "name": "User-Agent",
+                            "value": "Mozilla/5.0"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "id": "bse-api-request",
+            "name": "Fetch BSE Data",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.1,
+            "position": [
+                900,
+                340
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "toFile",
+                "fileFormat": "xlsx",
+                "options": {
+                    "fileName": "={{ 'BSE_Dividends_' + $now.toFormat('yyyy-MM-dd') + '.xlsx' }}"
+                }
+            },
+            "id": "create-excel",
+            "name": "Create Excel File",
+            "type": "n8n-nodes-base.spreadsheetFile",
+            "typeVersion": 1,
+            "position": [
+                1300,
+                340
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "upload",
+                "name": "={{ 'BSE_Dividends_' + $now.toFormat('yyyy-MM-dd') + '.xlsx' }}",
+                "options": {}
+            },
+            "id": "google-drive-upload",
+            "name": "Upload to Drive",
+            "type": "n8n-nodes-base.googleDrive",
+            "typeVersion": 3,
+            "position": [
+                1500,
+                340
+            ]
+        },
+        {
+            "parameters": {
+                "amount": 1,
+                "unit": "hours"
+            },
+            "id": "wait-for-video",
+            "name": "Wait for Video",
+            "type": "n8n-nodes-base.wait",
+            "typeVersion": 1,
+            "position": [
+                1700,
+                340
+            ],
+            "webhookId": "manual-video-wait"
+        },
+        {
+            "parameters": {
+                "operation": "download",
+                "fileId": {
+                    "__rl": true,
+                    "mode": "name",
+                    "value": "NotebookLM_Video.mp4"
+                }
+            },
+            "id": "download-video",
+            "name": "Download Video",
+            "type": "n8n-nodes-base.googleDrive",
+            "typeVersion": 3,
+            "position": [
+                1900,
+                340
+            ]
+        },
+        {
+            "parameters": {
+                "resource": "video",
+                "operation": "upload",
+                "title": "BSE Corporate Actions Update",
+                "description": "Daily update on BSE dividends generated by NotebookLM.",
+                "binaryPropertyName": "data"
+            },
+            "id": "youtube",
+            "name": "Upload to YouTube",
+            "type": "n8n-nodes-base.youTube",
+            "typeVersion": 1,
+            "position": [
+                2100,
+                340
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "delete",
+                "fileId": {
+                    "__rl": true,
+                    "mode": "name",
+                    "value": "NotebookLM_Video.mp4"
+                }
+            },
+            "id": "delete-video",
+            "name": "Delete Video",
+            "type": "n8n-nodes-base.googleDrive",
+            "typeVersion": 3,
+            "position": [
+                2300,
+                340
+            ]
+        }
+    ],
+    "connections": {
+        "Schedule Trigger": {
+            "main": [
+                [
+                    {
+                        "node": "Calculate Dates",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Calculate Dates": {
+            "main": [
+                [
+                    {
+                        "node": "Fetch BSE Data",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Fetch BSE Data": {
+            "main": [
+                [
+                    {
+                        "node": "Create Excel File",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Create Excel File": {
+            "main": [
+                [
+                    {
+                        "node": "Upload to Drive",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Upload to Drive": {
+            "main": [
+                [
+                    {
+                        "node": "Wait for Video",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Wait for Video": {
+            "main": [
+                [
+                    {
+                        "node": "Download Video",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Download Video": {
+            "main": [
+                [
+                    {
+                        "node": "Upload to YouTube",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Upload to YouTube": {
+            "main": [
+                [
+                    {
+                        "node": "Delete Video",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    }
+}
